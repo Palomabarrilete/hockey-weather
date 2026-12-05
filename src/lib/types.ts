@@ -83,6 +83,8 @@ export interface OfficialAlert {
   capUrl: string;
   phenomena: Phenomenon[];
   affects: LocationId[];
+  polygons: [number, number][][]; // (lat, lon)
+  distanceKm: number | null; // distancia del área de la alerta al centro de Rosario (0 = la incluye)
 }
 
 export type Phenomenon =
@@ -100,7 +102,8 @@ export interface SourceStatus {
   name: string;
   url: string;
   ok: boolean;
-  items?: number;
+  items?: number; // documentos CAP revisados
+  totalItems?: number; // ítems publicados en el feed
   error?: string;
 }
 
@@ -108,6 +111,7 @@ export interface AlertsResponse {
   ok: boolean; // true si al menos el feed principal respondió
   fetchedAt: string;
   alerts: OfficialAlert[]; // sólo las que afectan alguna de las tres zonas y siguen vigentes
+  nearby: OfficialAlert[]; // vigentes a menos de NEARBY_KM de Rosario que no tocan las zonas
   sources: SourceStatus[];
   error?: string;
 }

@@ -30,7 +30,11 @@ export interface RssItem {
 
 export function parseRss(xml: string): RssItem[] {
   const doc = parser.parse(xml);
-  const items = arr(doc?.rss?.channel?.item);
+  const channel = doc?.rss?.channel;
+  // Si la respuesta no es un RSS válido (página de error, HTML, etc.) se informa como falla:
+  // nunca se interpreta como "sin alertas".
+  if (!channel) throw new Error("Respuesta con formato inesperado (no es RSS)");
+  const items = arr(channel.item);
   return items
     .map((it: any) => ({ title: str(it.title), link: str(it.link), pubDate: str(it.pubDate) || null }))
     .filter((i) => i.link);
@@ -43,6 +47,28 @@ export function parsePolygon(s: string): [number, number][] {
     .split(/\s+/)
     .map((pair) => pair.split(",").map(Number) as [number, number])
     .filter((p) => p.length === 2 && p.every(Number.isFinite));
+}
+
+const ROSARIO: [number, number] = [-32.947, -60.639];
+export const NEARBY_KM = 200;
+
+/** Distancia (km) de un punto al borde de un polígono; 0 si está adentro. */
+export function distanceToPolygonKm(lat: number, lon: number, poly: [number, number][]): number {
+  if (poly.length >= 3 && pointInPolygon(lat, lon, poly)) return 0;
+  const kx = 111.32 * Math.cos((lat * Math.PI) / 180);
+  const ky = 110.57;
+  const P = poly.map(([a, b]) => [(b - lon) * kx, (a - lat) * ky]);
+  let best = Infinity;
+  for (let i = 0; i < P.length; i++) {
+    const [x1, y1] = P[i];
+    const [x2, y2] = P[(i + 1) % P.length];
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, -(x1 * dx + y1 * dy) / len)) : 0;
+    best = Math.min(best, Math.hypot(x1 + t * dx, y1 + t * dy));
+  }
+  return best;
 }
 
 /** Ray casting. Punto y polígono en (lat, lon). */
@@ -111,10 +137,15 @@ export function parseCap(
 
   const affects = new Set<LocationId>();
   const areaDescs: string[] = [];
+  const allPolys: [number, number][][] = [];
+  let namesRosario = false;
   for (const area of areas) {
     const desc = str(area.areaDesc);
     if (desc) areaDescs.push(desc);
-    const polys = arr(area.polygon).map((p: any) => parsePolygon(str(p)));
+    const polys = arr(area.polygon)
+      .map((p: any) => parsePolygon(str(p)))
+      .filter((p) => p.length >= 3);
+    allPolys.push(...polys);
     if (polys.length) {
       for (const loc of LOCATIONS) {
         if (polys.some((poly) => poly.length >= 3 && pointInPolygon(loc.lat, loc.lon, poly))) affects.add(loc.id);
@@ -122,8 +153,14 @@ export function parseCap(
     } else if (/ROSARIO/i.test(desc)) {
       // Sin polígono: si el área nombra al departamento Rosario, afecta a las tres zonas.
       for (const loc of LOCATIONS) affects.add(loc.id);
+      namesRosario = true;
     }
   }
+  const distanceKm = allPolys.length
+    ? Math.round(Math.min(...allPolys.map((p) => distanceToPolygonKm(ROSARIO[0], ROSARIO[1], p))))
+    : namesRosario
+      ? 0
+      : null;
 
   return [
     {
@@ -143,6 +180,8 @@ export function parseCap(
       capUrl,
       phenomena: detectPhenomena(`${event} ${headline} ${description} ${rssTitle}`),
       affects: [...affects],
+      polygons: allPolys,
+      distanceKm,
     },
   ];
 }
@@ -184,7 +223,10 @@ async function readFeed(
     const items = parseRss(await getText(url, 300));
     const now = Date.now();
     const relevant = items.filter((it) => {
-      if (IRRELEVANT.test(it.title)) return false;
+      // Sólo documentos CAP (.xml). Ej.: el feed de avisos publica un ítem informativo
+      // "sin avisos vigentes" que apunta a una página web.
+      if (!/\.xml(\?|$)/i.test(it.link)) return false;
+      if (IRRELEVANT.test(it.title) || IRRELEVANT.test(it.link)) return false;
       if (it.pubDate) {
         const t = Date.parse(it.pubDate);
         if (!Number.isNaN(t) && now - t > maxAgeHours * 3600_000) return false;
@@ -208,6 +250,7 @@ async function readFeed(
         url,
         ok: relevant.length === 0 || failed < relevant.length,
         items: relevant.length,
+        totalItems: items.length,
         error: failed ? `${failed} de ${relevant.length} archivos CAP no respondieron` : undefined,
       },
       alerts,
@@ -218,9 +261,16 @@ async function readFeed(
 }
 
 export function filterRelevant(alerts: OfficialAlert[], now = Date.now()): OfficialAlert[] {
+  return active(alerts, now).filter((a) => a.affects.length > 0);
+}
+
+export function filterNearby(alerts: OfficialAlert[], now = Date.now()): OfficialAlert[] {
+  return active(alerts, now).filter((a) => a.affects.length === 0 && a.distanceKm != null && a.distanceKm <= NEARBY_KM);
+}
+
+function active(alerts: OfficialAlert[], now: number): OfficialAlert[] {
   const seen = new Set<string>();
   return alerts
-    .filter((a) => a.affects.length > 0)
     .filter((a) => !a.expires || Date.parse(a.expires) > now)
     .filter((a) => {
       const key = `${a.id}|${a.onset}|${a.expires}`;
@@ -240,11 +290,12 @@ export async function fetchAlerts(): Promise<AlertsResponse> {
     readFeed("SMN · Alertas (CAP)", SMN_ALERTS_FEED, "alerta", 24 * 7),
     readFeed("SMN · Avisos a corto plazo (CAP)", SMN_ACP_FEED, "aviso-corto-plazo", 24),
   ]);
-  const alerts = filterRelevant([...main.alerts, ...acp.alerts]);
+  const all = [...main.alerts, ...acp.alerts];
   return {
     ok: main.status.ok,
     fetchedAt,
-    alerts,
+    alerts: filterRelevant(all),
+    nearby: filterNearby(all),
     sources: [main.status, acp.status],
     error: main.status.ok ? undefined : `No se pudo consultar el SMN: ${main.status.error}`,
   };

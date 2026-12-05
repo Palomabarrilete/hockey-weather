@@ -129,3 +129,4 @@ export const IconCompare = (p: P) => S(<><rect x="3" y="4" width="5" height="16"
 export const IconInfo = (p: P) => S(<><circle cx="12" cy="12" r="9" /><path d="M12 11v6" /><path d="M12 7.5v.5" /></>, p);
 export const IconStick = (p: P) => S(<><path d="M14 3l-6 14a3 3 0 0 1-5 0" /><circle cx="18" cy="18" r="2.5" /></>, p);
 export const IconCalendar = (p: P) => S(<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>, p);
+export const IconRadar = (p: P) => S(<><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><path d="M12 12l6-6" /><circle cx="12" cy="12" r="1" /></>, p);

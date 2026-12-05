@@ -1,7 +1,7 @@
 import type { AlertsResponse, ForecastResponse, HourPoint, LocationForecast, OfficialAlert } from "./types";
 import { LOCATIONS, type Location } from "./locations";
 import { arDate, arHourKey, minutesSince } from "./time";
-import { assessPlay, hailRisk, hoursForDay, maxRisk, playWindow, stormRisk, alertsFor, type PlayAssessment, type Risk } from "./risk";
+import { assessPlay, hailRisk, hoursForDay, maxRisk, playWindow, stormRisk, alertsFor, hailAnswer, type HailAnswer, type PlayAssessment, type Risk } from "./risk";
 
 export const FORECAST_STALE_MIN = 120; // más de 2 h: los datos dejan de considerarse actuales
 export const ALERTS_STALE_MIN = 60;
@@ -20,6 +20,7 @@ export interface DaySummary {
   hail: Risk;
   peakRainHours: string[];
   play: PlayAssessment;
+  hailAnswer: HailAnswer;
   alerts: OfficialAlert[];
 }
 
@@ -31,7 +32,7 @@ export interface LocationView {
   day: DaySummary;
 }
 
-export function summarizeDay(fc: LocationForecast, date: string, alerts: OfficialAlert[], nowKey: string): DaySummary {
+export function summarizeDay(fc: LocationForecast, date: string, alerts: OfficialAlert[], nowKey: string, nearby: OfficialAlert[] = []): DaySummary {
   const hours = hoursForDay(fc.hourly, date);
   const d = fc.daily.find((x) => x.date === date);
   const window = playWindow(fc.hourly, date, nowKey);
@@ -58,6 +59,7 @@ export function summarizeDay(fc: LocationForecast, date: string, alerts: Officia
     hail: maxRisk(hails),
     peakRainHours,
     play: assessPlay(evalHours, alerts, fc.id),
+    hailAnswer: hailAnswer(evalHours, alerts, nearby, fc.id),
     alerts: alertsFor(alerts, fc.id, from, to),
   };
 }
@@ -82,7 +84,7 @@ export function buildViews(
       fc,
       nowHour,
       currentIsFresh: age != null && age <= 75,
-      day: summarizeDay(fc, day, alerts, nowKey),
+      day: summarizeDay(fc, day, alerts, nowKey, alertsRes?.nearby ?? []),
     };
   }).filter(Boolean) as LocationView[];
 }

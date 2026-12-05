@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { stormRisk, hailRisk, hourVerdict, assessPlay, rainIntensity, playWindow } from "@/lib/risk";
+import { stormRisk, hailRisk, hourVerdict, assessPlay, rainIntensity, playWindow, hailAnswer } from "@/lib/risk";
 import type { HourPoint, OfficialAlert } from "@/lib/types";
 
 const H = (o: Partial<HourPoint> = {}): HourPoint => ({
@@ -42,7 +42,7 @@ describe("riesgo", () => {
     const alert: OfficialAlert = {
       id: "x", kind: "alerta", event: "Tormentas", headline: "Tormentas", level: "naranja", severity: "Severe",
       description: "", instruction: "", areaDesc: "", onset: "2099-01-01T12:00:00-03:00", expires: "2099-01-01T23:00:00-03:00",
-      sent: null, web: "", capUrl: "", phenomena: ["tormenta", "granizo"], affects: ["rosario"],
+      sent: null, web: "", capUrl: "", phenomena: ["tormenta", "granizo"], affects: ["rosario"], polygons: [], distanceKm: 0,
     };
     const hours = [H({ time: "2099-01-01T14:00" }), H({ time: "2099-01-01T15:00" })];
     expect(assessPlay(hours, [], "rosario").verdict).toBe(0);
@@ -54,6 +54,13 @@ describe("riesgo", () => {
     expect(assessPlay(hours, [alert], "alberdi").verdict).toBe(0);
     // Amarilla de tormenta: al menos desfavorable
     expect(assessPlay(hours, [{ ...alert, level: "amarillo" }], "rosario").verdict).toBe(2);
+  });
+  it("granizo: respuesta clara", () => {
+    const calm = [H()];
+    expect(hailAnswer(calm, [], [], "rosario").kind).toBe("no");
+    expect(hailAnswer([H({ cape: null, liftedIndex: null, precipProb: 70 })], [], [], "rosario").kind).toBe("sin-datos");
+    const unstable = [H({ weatherCode: 95, cape: 2600, liftedIndex: -7, precipProb: 80, precip: 12 })];
+    expect(hailAnswer(unstable, [], [], "rosario").kind).toBe("posible");
   });
   it("ventana de juego de hoy empieza en la hora actual", () => {
     const hourly = Array.from({ length: 24 }, (_, i) => H({ time: `2099-01-01T${String(i).padStart(2, "0")}:00` }));

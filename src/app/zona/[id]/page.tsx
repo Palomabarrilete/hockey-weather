@@ -10,6 +10,7 @@ import { HourlyCharts } from "@/components/HourlyCharts";
 import { HourlyList } from "@/components/HourlyList";
 import { PlayDetail, Disclaimer, compressHours } from "@/components/PlaySection";
 import { AlertCard } from "@/components/AlertsSection";
+import { HailCard } from "@/components/HailSection";
 import { nowValues } from "@/components/LocationCard";
 import { WeatherIcon, IconDrop, IconWind } from "@/components/Icons";
 import { RiskBadge, SectionTitle, SourceTag, fmtNum } from "@/components/ui";
@@ -94,6 +95,11 @@ export default function ZonePage({ params }: { params: Promise<{ id: string }> }
                 </div>
               </>
             )}
+
+            <div id="granizo" className="scroll-mt-40">
+              <SectionTitle>¿Cae granizo? · {isToday ? "resto de hoy" : fmtDay(date)}</SectionTitle>
+              <HailCard v={view} />
+            </div>
 
             <div id="jugar" className="scroll-mt-40">
               <SectionTitle>¿Se puede jugar? · {isToday ? "resto de hoy" : fmtDay(date)}</SectionTitle>

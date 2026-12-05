@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { IconHome, IconCompare, IconAlert, IconInfo } from "./Icons";
+import { IconHome, IconCompare, IconAlert, IconInfo, IconRadar } from "./Icons";
 import { useData } from "./DataProvider";
 
 export function BottomNav() {
@@ -11,13 +11,14 @@ export function BottomNav() {
   const n = alerts.data?.alerts.length ?? 0;
   const items = [
     { href: "/", label: "Inicio", Icon: IconHome },
+    { href: "/mapa", label: "Radar", Icon: IconRadar },
     { href: "/comparar", label: "Comparar", Icon: IconCompare },
     { href: "/alertas", label: "Alertas", Icon: IconAlert, badge: n },
     { href: "/fuentes", label: "Fuentes", Icon: IconInfo },
   ];
   return (
     <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line/70 bg-navy-950/85 backdrop-blur-xl">
-      <ul className="mx-auto grid max-w-3xl grid-cols-4">
+      <ul className="mx-auto grid max-w-3xl grid-cols-5">
         {items.map(({ href, label, Icon, badge }) => {
           const active = href === "/" ? path === "/" || path.startsWith("/zona") : path.startsWith(href);
           return (

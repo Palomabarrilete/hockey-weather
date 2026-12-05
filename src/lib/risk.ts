@@ -218,6 +218,70 @@ export function assessPlay(hours: HourPoint[], alerts: OfficialAlert[], loc: Loc
   return { verdict, reasons, officialOverride: official.length > 0, bestHours, hoursEvaluated: hours.length, dataGaps };
 }
 
+// ----- ¿Cae granizo? (respuesta clara) ---------------------------------------
+export type HailKind = "oficial" | "posible" | "poco-probable" | "no" | "sin-datos";
+export interface HailAnswer {
+  kind: HailKind;
+  title: string;
+  detail: string;
+  hours: string[];
+  official: OfficialAlert | null;
+  nearby: OfficialAlert | null; // alerta/aviso con granizo cerca de Rosario, sin tocar la zona
+}
+export const HAIL_TITLE: Record<HailKind, string> = {
+  oficial: "SÍ: alerta oficial de granizo",
+  posible: "POSIBLE",
+  "poco-probable": "POCO PROBABLE",
+  no: "NO SE ESPERA",
+  "sin-datos": "SIN DATOS SUFICIENTES",
+};
+
+export function hailAnswer(hours: HourPoint[], alerts: OfficialAlert[], nearby: OfficialAlert[], loc: LocationId): HailAnswer {
+  const from = hours.length ? localHourToEpoch(hours[0].time) : Date.now();
+  const to = hours.length ? localHourToEpoch(hours[hours.length - 1].time) + 3600_000 : Date.now();
+  const official = alertsFor(alerts, loc, from, to).find((a) => a.phenomena.includes("granizo")) ?? null;
+  const near =
+    nearby
+      .filter((a) => a.phenomena.includes("granizo"))
+      .sort((a, b) => (a.distanceKm ?? 999) - (b.distanceKm ?? 999))[0] ?? null;
+  const per = hours.map((h) => ({ t: h.time.slice(11, 16), r: hailRisk(h) }));
+  const known = per.filter((p) => p.r.level != null);
+  const max = known.length ? Math.max(...known.map((p) => p.r.level as number)) : null;
+  const base = { official, nearby: near };
+
+  if (official) {
+    return {
+      ...base,
+      kind: "oficial",
+      title: HAIL_TITLE.oficial,
+      detail: `El SMN emitió ${official.kind === "aviso-corto-plazo" ? "un aviso" : "una alerta"} ${official.level} que menciona granizo para esta zona.`,
+      hours: per.filter((p) => (p.r.level ?? 0) >= 1).map((p) => p.t),
+    };
+  }
+  if (max == null) {
+    return { ...base, kind: "sin-datos", title: HAIL_TITLE["sin-datos"], detail: "El modelo no informó los índices de inestabilidad necesarios para estimarlo.", hours: [] };
+  }
+  if (max >= 2) {
+    return {
+      ...base,
+      kind: "posible",
+      title: HAIL_TITLE.posible,
+      detail: "Estimación propia: el modelo muestra una atmósfera muy inestable, favorable a tormentas con granizo. No es una alerta oficial.",
+      hours: per.filter((p) => (p.r.level ?? 0) >= 2).map((p) => p.t),
+    };
+  }
+  if (max === 1) {
+    return {
+      ...base,
+      kind: "poco-probable",
+      title: HAIL_TITLE["poco-probable"],
+      detail: "Estimación propia: hay algo de inestabilidad, pero no suficiente para esperar granizo.",
+      hours: per.filter((p) => p.r.level === 1).map((p) => p.t),
+    };
+  }
+  return { ...base, kind: "no", title: HAIL_TITLE.no, detail: "Sin condiciones para tormentas con granizo en el pronóstico.", hours: [] };
+}
+
 // ----- Utilidades ------------------------------------------------------------
 export function hoursForDay(hourly: HourPoint[], date: string, fromHour = 6, toHour = 23): HourPoint[] {
   return hourly.filter((h) => {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { parseCap, parseRss, pointInPolygon, parsePolygon, detectLevel, filterRelevant } from "@/lib/smn";
+import { parseCap, parseRss, pointInPolygon, parsePolygon, detectLevel, filterRelevant, filterNearby, distanceToPolygonKm } from "@/lib/smn";
 
 // Documentos de prueba con la estructura CAP 1.2 que publica el SMN (sólo para tests).
 const cap = (poly: string, extra = "") => `<?xml version="1.0" encoding="UTF-8"?>
@@ -68,6 +68,20 @@ describe("SMN CAP", () => {
     const items = parseRss(rss);
     expect(items).toHaveLength(2);
     expect(items[0].link).toContain("x.xml");
+  });
+  it("una respuesta que no es RSS es un error, no 'sin alertas'", () => {
+    expect(() => parseRss("<html><body>Error</body></html>")).toThrow();
+  });
+  it("alertas cercanas que no tocan las zonas", () => {
+    // Polígono a ~50 km al sur de Rosario
+    const [a] = parseCap(cap("-33.35,-60.9 -33.35,-60.4 -33.6,-60.4 -33.6,-60.9 -33.35,-60.9"), "u", "aviso-corto-plazo");
+    expect(a.affects).toEqual([]);
+    expect(a.distanceKm).toBeGreaterThan(35);
+    expect(a.distanceKm).toBeLessThan(60);
+    expect(filterNearby([a])).toHaveLength(1);
+    const [far] = parseCap(cap(NEUQUEN_POLY), "u", "alerta");
+    expect(filterNearby([far])).toHaveLength(0);
+    expect(distanceToPolygonKm(-32.95, -60.64, parsePolygon(ROSARIO_POLY))).toBe(0);
   });
   it("point in polygon", () => {
     expect(pointInPolygon(-32.95, -60.64, parsePolygon(ROSARIO_POLY))).toBe(true);

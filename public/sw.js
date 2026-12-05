@@ -2,8 +2,8 @@
 // - Páginas: red primero, copia en caché como respaldo sin conexión.
 // - Archivos estáticos de Next (_next/static): caché primero (son inmutables).
 // - /api/*: nunca se cachea acá; la app guarda la última respuesta y la marca como tal.
-const VERSION = "hw-v1";
-const SHELL = ["/", "/comparar", "/alertas", "/fuentes", "/manifest.webmanifest", "/icon-192.png"];
+const VERSION = "hw-v2";
+const SHELL = ["/", "/mapa", "/comparar", "/alertas", "/fuentes", "/manifest.webmanifest", "/icon-192.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).catch(() => {}));

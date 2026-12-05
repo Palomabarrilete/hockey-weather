@@ -7,6 +7,7 @@ import { AlertsSection } from "@/components/AlertsSection";
 import { DataGate } from "@/components/DataGate";
 import { LocationCard } from "@/components/LocationCard";
 import { PlaySection } from "@/components/PlaySection";
+import { HailSection } from "@/components/HailSection";
 import { SectionTitle, SourceTag } from "@/components/ui";
 import { buildViews } from "@/lib/derive";
 
@@ -18,6 +19,7 @@ export default function Home() {
       <AppHeader />
       <AlertsSection />
       <DataGate>
+        <HailSection views={views} alertsError={!!alerts.error} />
         <PlaySection views={views} />
         <SectionTitle right={<SourceTag kind="modelo" />}>Zonas</SectionTitle>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -50,7 +50,7 @@ export default function AlertsPage() {
               <p className="font-semibold">{s.name}</p>
               <p className="truncate text-[11px] text-mist">{s.url}</p>
               <p className="text-[12px] text-mist">
-                {s.ok ? `Respondió · ${s.items ?? 0} documentos revisados` : `No responde: ${s.error}`}
+                {s.ok ? `Respondió · ${s.totalItems ?? 0} publicados, ${s.items ?? 0} revisados para la región` : `No responde: ${s.error}`}
                 {s.ok && s.error ? ` · ${s.error}` : ""}
               </p>
             </div>
